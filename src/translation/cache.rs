@@ -21,7 +21,8 @@ impl Cache {
                 std::fs::create_dir_all(parent).map_err(|e| AppError::io(parent, e))?;
             }
         }
-        let conn = Connection::open(path).map_err(|e| AppError::Cache(e.to_string()))?;
+        let conn = Connection::open(path)
+            .map_err(|e| AppError::Cache(format!("{}: {e}", path.display())))?;
         conn.busy_timeout(Duration::from_secs(10))
             .map_err(|e| AppError::Cache(e.to_string()))?;
         conn.execute_batch(

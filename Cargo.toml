@@ -17,7 +17,6 @@ sha2 = "0.11"
 encoding_rs = "0.8"
 indicatif = "0.18"
 toml = "1"
-dirs = "6"
 
 [dev-dependencies]
 tempfile = "3"

@@ -37,7 +37,7 @@ pub struct Cli {
     #[arg(short, long, default_value_t = 2, value_name = "N")]
     pub concurrency: usize,
 
-    /// SQLite cache database path. Defaults to the user cache directory.
+    /// SQLite cache database path. Defaults to cache.db next to the executable.
     #[arg(long, value_name = "PATH")]
     pub cache: Option<PathBuf>,
 
@@ -108,9 +108,39 @@ impl Cli {
     }
 }
 
-fn default_cache_path() -> PathBuf {
-    dirs::cache_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("ass-translator")
-        .join("cache.db")
+/// Default cache location: `cache.db` next to the running executable, so a
+/// portable copy of the program carries its cache with it.
+pub fn default_cache_path() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("cache.db")))
+        .unwrap_or_else(|| PathBuf::from("cache.db"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_cache_lives_next_to_the_executable() {
+        let path = default_cache_path();
+        assert_eq!(path.file_name().and_then(|n| n.to_str()), Some("cache.db"));
+        let exe = std::env::current_exe().expect("current executable");
+        assert_eq!(path.parent(), exe.parent());
+    }
+
+    #[test]
+    fn explicit_cache_path_wins_over_the_default() {
+        let cli = Cli::parse_from(["ass-translator", "in.ass", "--cache", "custom.db"]);
+        assert_eq!(
+            cli.into_config().cache_path,
+            Some(PathBuf::from("custom.db"))
+        );
+    }
+
+    #[test]
+    fn no_cache_flag_disables_the_cache() {
+        let cli = Cli::parse_from(["ass-translator", "in.ass", "--no-cache"]);
+        assert!(cli.into_config().cache_path.is_none());
+    }
 }

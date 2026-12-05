@@ -13,7 +13,8 @@ headers, override tags, `Comment:` lines and the original structure are preserve
   the text reaches the provider as one continuous line.
 - **Modes** — `speech` (one request per line), `context` (consecutive lines are batched for
   cross-line consistency) and `both` (batch, with automatic per-line fallback; the default).
-- **Caching** — SHA-256 keyed SQLite cache so repeated runs cost nothing.
+- **Caching** — SHA-256 keyed SQLite cache stored in `cache.db` next to the executable, so the
+  program folder stays self-contained and repeated runs cost nothing.
 - **Checkpoint / resume** — interrupted runs continue where they stopped; the resume is
   rejected if the input file or the run parameters changed.
 - **Glossary** — optional TOML file pinning source terms to fixed translations.
@@ -75,7 +76,7 @@ ass-translator episode.ass --clear-cache
 | `-s, --source` | `auto` | Source language code, or `auto` for detection. |
 | `-t, --target` | `es-419` | Target language code (BCP-47). |
 | `-c, --concurrency` | `2` | Maximum requests in flight (1–64). |
-| `--cache` | user cache dir | SQLite cache database path. |
+| `--cache` | `cache.db` next to the binary | SQLite cache database path. |
 | `--no-cache` | off | Disable the cache for this run. |
 | `--clear-cache` | off | Clear the cache and exit. |
 | `--resume` | off | Checkpoint file used to resume an interrupted run. |

@@ -1,10 +1,9 @@
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser;
 
-use ass_translator::cli::Cli;
+use ass_translator::cli::{default_cache_path, Cli};
 use ass_translator::error::{AppError, Result};
 use ass_translator::logging;
 use ass_translator::pipeline;
@@ -72,11 +71,4 @@ fn clear_cache(cli: &Cli) -> Result<()> {
         path.display()
     );
     Ok(())
-}
-
-fn default_cache_path() -> PathBuf {
-    dirs::cache_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("ass-translator")
-        .join("cache.db")
 }
