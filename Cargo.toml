@@ -1,0 +1,23 @@
+[package]
+name = "ass-translator"
+version = "2.0.0"
+edition = "2021"
+description = "CLI translator for ASS subtitles that preserves structure and formatting"
+license = "MIT"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
+thiserror = "2"
+ureq = "3.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+sha2 = "0.11"
+encoding_rs = "0.8"
+indicatif = "0.18"
+toml = "1"
+dirs = "6"
+
+[dev-dependencies]
+tempfile = "3"
