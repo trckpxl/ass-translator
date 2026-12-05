@@ -178,7 +178,7 @@ fn output_is_lf_only_utf8_without_bom() {
 }
 
 #[test]
-fn preserves_override_tags_and_line_breaks() {
+fn preserves_override_tags_and_flattens_line_breaks() {
     let dir = tempfile::tempdir().unwrap();
     write_input(
         &dir,
@@ -187,7 +187,45 @@ fn preserves_override_tags_and_line_breaks() {
     run(config(&dir, Mode::Speech), Arc::new(Mock::new()));
 
     let out = std::fs::read_to_string(dir.path().join("out.ass")).unwrap();
-    assert!(out.contains(r"{\i1}HELLO{\i0}\NSECOND LINE"), "{out}");
+    assert!(out.contains(r"{\i1}HELLO{\i0} SECOND LINE"), "{out}");
+}
+
+#[test]
+fn line_break_only_line_is_kept_verbatim() {
+    let dir = tempfile::tempdir().unwrap();
+    write_input(
+        &dir,
+        &format!(
+            "{}{}",
+            dialogue("0:00:01.00", "0:00:02.00", r"I saw\Non TV"),
+            dialogue("0:00:03.00", "0:00:04.00", r"\N"),
+        ),
+    );
+    let provider = Arc::new(Mock::new());
+    let report = run(config(&dir, Mode::Speech), provider.clone());
+
+    // The break-only line has nothing to translate: one request in total.
+    assert_eq!(provider.calls.load(Ordering::Relaxed), 1);
+    assert_eq!(report.skipped_lines, 1);
+    assert_eq!(report.translated_lines, 1);
+
+    let out = std::fs::read_to_string(report.output).unwrap();
+    assert!(out.contains("I SAW ON TV"), "{out}");
+    // The break-only line is copied verbatim.
+    assert!(out.contains(r",,\N"), "{out}");
+}
+
+#[test]
+fn file_of_break_only_lines_runs_without_provider_calls() {
+    let dir = tempfile::tempdir().unwrap();
+    write_input(&dir, &dialogue("0:00:01.00", "0:00:02.00", r"\N"));
+    let provider = Arc::new(Mock::new());
+    let report = run(config(&dir, Mode::Speech), provider.clone());
+
+    assert_eq!(provider.calls.load(Ordering::Relaxed), 0);
+    assert_eq!(report.skipped_lines, 1);
+    let out = std::fs::read_to_string(report.output).unwrap();
+    assert!(out.contains(r",,\N"), "{out}");
 }
 
 #[test]

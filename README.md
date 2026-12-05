@@ -6,10 +6,11 @@ headers, override tags, `Comment:` lines and the original structure are preserve
 
 - **Structure-safe parsing** — field layout is read from the section's `Format:` line, not a
   hard-coded split, so custom field orders and commas inside `Text` are handled correctly.
-- **Formatting protection** — `{\i1}`, `{\pos(...)}`, `\N`, `\n`, `\h` and `{\p1}...{\p0}`
-  drawing payloads are replaced with validated placeholders that survive machine translation
-  and are restored afterwards. A response that drops, duplicates or corrupts a placeholder is
-  rejected instead of silently corrupting the file.
+- **Formatting protection** — `{\i1}`, `{\pos(...)}`, `\h` and `{\p1}...{\p0}` drawing payloads
+  are replaced with validated placeholders that survive machine translation and are restored
+  afterwards. A response that drops, duplicates or corrupts a placeholder is rejected instead
+  of silently corrupting the file. Line breaks (`\N`, `\n`) are flattened to a single space so
+  the text reaches the provider as one continuous line.
 - **Modes** — `speech` (one request per line), `context` (consecutive lines are batched for
   cross-line consistency) and `both` (batch, with automatic per-line fallback; the default).
 - **Caching** — SHA-256 keyed SQLite cache so repeated runs cost nothing.
@@ -100,9 +101,10 @@ re-translated or reformatted.
 1. The input is decoded (UTF-8, UTF-8 with BOM, or UTF-16 LE/BE with or without BOM) and
    normalised to LF.
 2. The file is parsed into physical lines; only `Dialogue:` lines inside `[Events]` are
-   candidates for translation. Everything else is copied verbatim.
-3. Override tags, line-break escapes, drawing payloads and glossary terms are replaced with
-   `U+E000 <index> U+E001` placeholders.
+   candidates for translation, and lines that hold nothing to translate (only line breaks
+   or spaces) are left untouched. Everything else is copied verbatim.
+3. Override tags, `\h` escapes, drawing payloads and glossary terms are replaced with
+   `U+E000 <index> U+E001` placeholders, and line breaks (`\N`, `\n`) become plain spaces.
 4. Lines are translated with bounded concurrency (batched or one-by-one depending on the
    mode), with retries and the SQLite cache in front of the network.
 5. Placeholders are restored and validated: every index must appear exactly once.

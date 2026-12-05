@@ -1,5 +1,8 @@
-//! Replace ASS tags, line-break escapes, drawing payloads and glossary terms
-//! with validated placeholders before translation, then restore them after.
+//! Replace ASS tags, hard spaces, drawing payloads and glossary terms with
+//! validated placeholders before translation, then restore them after.
+//! Line-break escapes (`\N`, `\n`) are deliberately not protected: they are
+//! flattened to a plain space so each dialogue line reaches the provider as
+//! one continuous text.
 //!
 //! The placeholder format is `U+E000 <decimal index> U+E001`. Private-use code
 //! points are passed through untouched by the translation provider, and the
@@ -85,10 +88,17 @@ pub fn protect(text: &str, glossary: &Glossary) -> Protected {
             continue;
         }
 
-        // Hard line breaks and non-breaking spaces.
+        // Line breaks are flattened to a plain space: translating across
+        // `\N`/`\n` is unreliable, so the text is sent as one continuous line.
         if ch == '\\' && idx + 1 < chars.len() {
             let next = chars[idx + 1].1;
-            if matches!(next, 'N' | 'n' | 'h') {
+            if matches!(next, 'N' | 'n') {
+                out.push(' ');
+                idx += 2;
+                continue;
+            }
+            // The non-breaking space stays protected like any other escape.
+            if next == 'h' {
                 let end = chars[idx + 1].0 + 1;
                 push(&mut out, &mut spans, &text[pos..end]);
                 idx += 2;
@@ -220,11 +230,25 @@ mod tests {
     }
 
     #[test]
-    fn round_trips_line_breaks() {
-        let src = r"Line one\NLine two\nthree\hsoft";
-        let p = protect(src, &glossary());
-        assert_eq!(p.spans.len(), 3);
-        assert_eq!(unprotect(&p.text, &p.spans).unwrap(), src);
+    fn line_breaks_flatten_to_spaces() {
+        let p = protect(r"I saw\Non TV", &glossary());
+        assert_eq!(p.text, "I saw on TV");
+        assert!(p.spans.is_empty());
+        assert_eq!(unprotect(&p.text, &p.spans).unwrap(), "I saw on TV");
+
+        let soft = protect(r"one\ntwo", &glossary());
+        assert_eq!(soft.text, "one two");
+        assert!(soft.spans.is_empty());
+    }
+
+    #[test]
+    fn hard_space_stays_protected() {
+        let p = protect(r"Line one\NLine two\nthree\hsoft", &glossary());
+        assert_eq!(p.spans, vec![r"\h".to_string()]);
+        assert_eq!(
+            unprotect(&p.text, &p.spans).unwrap(),
+            "Line one Line two three\\hsoft"
+        );
     }
 
     #[test]

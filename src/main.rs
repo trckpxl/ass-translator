@@ -55,6 +55,9 @@ fn run() -> Result<()> {
     if report.resumed_lines > 0 {
         println!("  {} restored from checkpoint", report.resumed_lines);
     }
+    if report.skipped_lines > 0 {
+        println!("  {} line(s) needed no translation", report.skipped_lines);
+    }
     println!("Wrote {}", report.output.display());
     Ok(())
 }

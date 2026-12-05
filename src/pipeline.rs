@@ -29,6 +29,8 @@ pub struct Report {
     pub translated_lines: usize,
     pub cached_lines: usize,
     pub resumed_lines: usize,
+    /// Lines kept verbatim because they had nothing to translate.
+    pub skipped_lines: usize,
     pub output: PathBuf,
     pub elapsed: Duration,
 }
@@ -90,12 +92,8 @@ pub async fn run(config: Config, provider: Arc<dyn TranslationProvider>) -> Resu
         vlog!("resuming: {} line(s) already done", resumed.len());
     }
 
-    let pending: Vec<usize> = (0..doc.dialogue_count())
-        .filter(|i| !resumed.iter().any(|(j, _)| j == i))
-        .collect();
-
     let resumed_count = resumed.len();
-    let results: Vec<Option<String>> = {
+    let mut results: Vec<Option<String>> = {
         let mut v: Vec<Option<String>> = vec![None; doc.dialogue_count()];
         for (i, text) in resumed {
             if i < v.len() {
@@ -104,6 +102,26 @@ pub async fn run(config: Config, provider: Arc<dyn TranslationProvider>) -> Resu
         }
         v
     };
+
+    // A line whose text is only spaces or flattened line breaks has nothing
+    // to translate; sending it would only yield an empty reply, so it is
+    // kept exactly as it is.
+    let mut skipped_lines = 0usize;
+    for (i, p) in protected.iter().enumerate() {
+        if results[i].is_none() && p.text.trim().is_empty() {
+            let span = doc.dialogues[i].text_span.clone();
+            results[i] = Some(doc.text[span].to_string());
+            skipped_lines += 1;
+        }
+    }
+    if skipped_lines > 0 {
+        vlog!("skipped {skipped_lines} line(s) with no translatable text");
+    }
+
+    let pending: Vec<usize> = (0..doc.dialogue_count())
+        .filter(|i| results[*i].is_none())
+        .collect();
+
     let results = Arc::new(std::sync::Mutex::new(results));
 
     let worker = Worker {
@@ -160,11 +178,13 @@ pub async fn run(config: Config, provider: Arc<dyn TranslationProvider>) -> Resu
 
     let dialogue_lines = doc.dialogue_count();
     let done = dialogue_lines - resumed_count;
+    let cached_lines = worker.cache_hits.load(Ordering::Relaxed);
     Ok(Report {
         dialogue_lines,
-        translated_lines: done - worker.cache_hits.load(Ordering::Relaxed),
-        cached_lines: worker.cache_hits.load(Ordering::Relaxed),
+        translated_lines: done - cached_lines - skipped_lines,
+        cached_lines,
         resumed_lines: resumed_count,
+        skipped_lines,
         output: config.output.clone(),
         elapsed: started.elapsed(),
     })
