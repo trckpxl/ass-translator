@@ -1,0 +1,7 @@
+# Normalise every text file to LF in the working tree and in the repo.
+* text=auto eol=lf
+
+# Explicitly binary assets.
+*.png binary
+*.jpg binary
+*.ico binary
